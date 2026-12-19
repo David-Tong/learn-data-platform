@@ -1,0 +1,116 @@
+# 在 Kubernetes 上提交 Spark 任务
+
+本文从 Windows Git Bash 使用 `spark-submit.cmd` 提交 SparkPi，使用现成的 `apache/spark:4.3.0` 镜像。请先完成[提交机器配置](setup-spark-submission-machine.md)和 [Kubernetes 环境准备](provision-spark-on-kubernetes.md)。
+
+## 1. 在提交机器检查准备情况
+
+以下所有命令都在**安装了 Spark 的 Windows 电脑的 Git Bash** 中执行。这台电脑是提交机器，任务运行在 Kubernetes 集群中。假设 Spark 解压在 `~/spark-lab/spark-4.3.0-bin-hadoop3`；如果你的安装位置不同，请将 `cd` 改成实际路径。
+
+```bash
+cd ~/spark-lab/spark-4.3.0-bin-hadoop3
+java -version
+./bin/spark-submit.cmd --version
+kubectl config current-context
+kubectl get namespace spark-lab
+kubectl get serviceaccount spark -n spark-lab
+kubectl auth can-i create pods -n spark-lab
+kubectl auth can-i watch pods -n spark-lab
+```
+
+确认 Java、Spark 4.3.0 和 `kubectl` 可用，Namespace 和 ServiceAccount 已存在，并且权限检查输出 `yes`。还需要 Driver ServiceAccount 的 Executor 创建权限，详见环境准备文档；集群节点需要能拉取 Docker Hub 镜像。当前 kubeconfig 必须能被 Spark Kubernetes 客户端使用；如果集群的认证插件或证书配置不兼容，需要按集群要求配置 Spark 的 Kubernetes 认证。
+
+## 2. 了解 Pod 创建过程
+
+```text
+Windows Git Bash：spark-submit.cmd
+        │ 使用 kubeconfig 对应身份请求
+        ▼
+Kubernetes API ──创建──> Driver Pod（apache/spark:4.3.0）
+        ▲                        │
+        └──── Driver 使用 ServiceAccount 请求创建 Executor Pod
+```
+
+提交机器只负责发起请求；Driver 和 Executor 在 Kubernetes 集群内执行。无需预先部署常驻 Spark Master 或 Worker。
+
+## 3. 获取 API 地址
+
+在 Git Bash 中检查当前 kubeconfig 的 API 地址：
+
+```bash
+kubectl config current-context
+kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}'
+```
+
+你的 kubeconfig 当前显示的地址是 `https://master:6443`。下面的命令使用该地址；如果切换到其他集群，请使用该集群实际输出的地址。地址必须能从提交机器访问，并匹配集群的 TLS 配置。
+
+## 4. 观察 Pod
+
+打开一个 Git Bash 窗口，保持以下命令运行：
+
+```bash
+kubectl get pods -n spark-lab -w
+```
+
+新打开另一个 Git Bash 窗口提交任务。两个窗口需要使用相同的 kubeconfig 和 Kubernetes context。
+
+## 5. 在提交机器执行任务
+
+在第二个 Git Bash 窗口进入 Spark 发行包目录，使用当前集群的 API 地址执行：
+
+```bash
+cd ~/spark-lab/spark-4.3.0-bin-hadoop3
+export KUBE_API=https://master:6443
+
+./bin/spark-submit.cmd \
+  --master "k8s://${KUBE_API}" \
+  --deploy-mode cluster \
+  --name spark-pi \
+  --class org.apache.spark.examples.SparkPi \
+  --conf spark.kubernetes.namespace=spark-lab \
+  --conf spark.kubernetes.authenticate.driver.serviceAccountName=spark \
+  --conf spark.kubernetes.container.image=apache/spark:4.3.0 \
+  --conf spark.kubernetes.driver.request.cores=100m \
+  --conf spark.executor.instances=1 \
+  --conf spark.executor.cores=1 \
+  --conf spark.kubernetes.executor.request.cores=100m \
+  local:///opt/spark/examples/jars/spark-examples_2.13-4.3.0.jar \
+  1000
+```
+
+这个命令运行的是镜像自带的 SparkPi 示例：`--class` 指定入口类，最后的 `1000` 是传给程序的参数。`local:///` 指 Driver 容器镜像内的文件。提交客户端会创建 Driver Pod；Driver 启动后，再向 Kubernetes 请求创建一个 Executor。观察窗口通常先显示 Driver，再显示 Executor；任务很快结束时 Executor 可能随即被清理。提交程序默认会等待应用完成。
+
+本示例为学习环境将 Driver 和 Executor 的 Kubernetes CPU request 各设为 `100m`（0.1 CPU），并只请求一个 Executor。CPU request 是调度预留，并不是 CPU 上限；集群仍需有足够可分配 CPU、内存，并允许这两个 Pod 分别调度。实际性能取决于节点负载。
+
+如果之前已提交的 Driver 仍为 Pending，更改命令不会更新已有 Pod。可以在另一个 Git Bash 窗口停止旧任务，然后重新运行上面的命令：
+
+```bash
+kubectl delete pod spark-pi-c83819a28c35a9e7-driver -n spark-lab
+```
+
+请先确认 Pod 名称确实属于需要停止的旧任务；删除 Driver Pod 会终止该应用，原来等待的提交命令也会结束。重新提交后 Pod 名称会变化。如果 Driver 仍处于 Pending，请参照 [Driver Pod Pending 排查](ref/spark-driver-pending.md)。
+
+## 6. 查看结果和排查
+
+列出 Pod 并使用实际 Driver Pod 名称查看日志：
+
+```bash
+kubectl get pods -n spark-lab
+kubectl logs -n spark-lab <driver-pod-name>
+```
+
+将 `<driver-pod-name>` 替换为实际名称，不输入尖括号。日志中出现 `Pi is roughly` 表明计算完成。Driver Pod 可能在任务结束后保留。
+
+如果没有 Driver Pod，检查提交身份的权限、API 地址和 kubeconfig；如果 Pod 无法启动，检查实际 Pod 名称并查看事件：
+
+```bash
+kubectl describe pod -n spark-lab <pod-name>
+kubectl get events -n spark-lab --sort-by=.lastTimestamp
+```
+
+`ImagePullBackOff` 通常表示节点无法拉取镜像；确认节点能访问 Docker Hub。Driver 启动但没有 Executor 时，检查 Driver 日志、ServiceAccount 权限和资源配额。
+
+## 7. 换成自己的任务
+
+上面的 SparkPi 用来确认提交链路可用。提交自己的 Java 或 Scala 任务时，保留 Kubernetes、Namespace、ServiceAccount 和镜像配置，将 `--class` 改为你的入口类，并将应用资源和参数改为自己的值。`local:///` 只有在 JAR 已经存在于 Driver 镜像或挂载卷的对应路径时才能使用；现成的 `apache/spark:4.3.0` 镜像不会自动包含你的业务 JAR。也可以使用 Driver 能访问的远程资源，并确认对应连接器、凭证和依赖已准备好。
+
+提交机器上的本地路径不能直接被集群中的 Driver 当作容器内路径读取；不要把 `local:///` 当作 Windows 本地文件路径。
