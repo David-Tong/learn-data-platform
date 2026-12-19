@@ -69,17 +69,21 @@ export KUBE_API=https://master:6443
   --conf spark.kubernetes.namespace=spark-lab \
   --conf spark.kubernetes.authenticate.driver.serviceAccountName=spark \
   --conf spark.kubernetes.container.image=apache/spark:4.3.0 \
-  --conf spark.kubernetes.driver.request.cores=100m \
+  --conf spark.kubernetes.driver.request.cores=50m \
+  --conf spark.driver.memory=512m \
   --conf spark.executor.instances=1 \
   --conf spark.executor.cores=1 \
-  --conf spark.kubernetes.executor.request.cores=100m \
+  --conf spark.kubernetes.executor.request.cores=50m \
+  --conf spark.executor.memory=512m \
   local:///opt/spark/examples/jars/spark-examples_2.13-4.3.0.jar \
-  1000
+  10
 ```
 
-这个命令运行的是镜像自带的 SparkPi 示例：`--class` 指定入口类，最后的 `1000` 是传给程序的参数。`local:///` 指 Driver 容器镜像内的文件。提交客户端会创建 Driver Pod；Driver 启动后，再向 Kubernetes 请求创建一个 Executor。观察窗口通常先显示 Driver，再显示 Executor；任务很快结束时 Executor 可能随即被清理。提交程序默认会等待应用完成。
+这个命令运行的是镜像自带的 SparkPi 示例：`--class` 指定入口类，最后的 `10` 是传给程序的参数。`local:///` 指 Driver 容器镜像内的文件。提交客户端会创建 Driver Pod；Driver 启动后，再向 Kubernetes 请求创建一个 Executor。观察窗口通常先显示 Driver，再显示 Executor；任务很快结束时 Executor 可能随即被清理。提交程序默认会等待应用完成。
 
-本示例为学习环境将 Driver 和 Executor 的 Kubernetes CPU request 各设为 `100m`（0.1 CPU），并只请求一个 Executor。CPU request 是调度预留，并不是 CPU 上限；集群仍需有足够可分配 CPU、内存，并允许这两个 Pod 分别调度。实际性能取决于节点负载。
+本示例将 Driver 和 Executor 的 Kubernetes CPU request 各设为 `50m`（0.05 CPU），JVM 堆内存各设为 `512m`，并只请求一个 Executor。Pod 的内存请求还包括 Spark 内存开销，默认至少 384 MiB，因此每个 Pod 默认约需 896 MiB。CPU request 是调度预留，并不是 CPU 上限；集群仍需有足够可分配 CPU、内存，并允许这两个 Pod 分别调度。实际性能取决于节点负载。
+
+`spark.executor.cores=1` 表示 Executor 同时运行一个任务，是并发任务槽的整数配置，并不改变上面设置的 50m CPU request。`512m` 是给玩具应用留有少量余量的低内存配置，并非保证所有环境都能运行的绝对最小值；内存太低可能导致启动失败或容器内存不足。命名空间的 LimitRange 等策略也可能影响实际请求或阻止创建 Pod。
 
 如果之前已提交的 Driver 仍为 Pending，更改命令不会更新已有 Pod。可以在另一个 Git Bash 窗口停止旧任务，然后重新运行上面的命令：
 
@@ -99,6 +103,14 @@ kubectl logs -n spark-lab <driver-pod-name>
 ```
 
 将 `<driver-pod-name>` 替换为实际名称，不输入尖括号。日志中出现 `Pi is roughly` 表明计算完成。Driver Pod 可能在任务结束后保留。
+
+这次轻量级任务的提交日志显示 Driver 已调度到 `slave3`，最后容器以 `exit code: 0`、`termination reason: Completed` 退出，Pod 状态变为 `Succeeded`。这表明 Driver 正常结束；提交日志没有包含 Pi 的计算值，仍需查看 Driver 日志确认结果：
+
+```bash
+kubectl logs -n spark-lab spark-pi-078638a28c472cc1-driver
+```
+
+这个名称只适用于本次运行；后续运行请替换为新的 Driver Pod 名称。提交日志可能先显示容器已结束但 Pod 仍为 `Running`，随后才显示 `Succeeded`；应以最终状态和退出码判断结果。持续出现 `Running` 只表示尚未观察到最终状态，不代表任务已经完成。
 
 如果没有 Driver Pod，检查提交身份的权限、API 地址和 kubeconfig；如果 Pod 无法启动，检查实际 Pod 名称并查看事件：
 

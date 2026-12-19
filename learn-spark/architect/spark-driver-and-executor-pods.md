@@ -67,15 +67,15 @@ Executor 是 Spark 应用的工作进程，负责执行 Driver 分配的任务�
 Driver 和 Executor 分别请求 Kubernetes 资源；两者都需要被调度到有足够可分配资源的节点。下面是提交命令中的示例参数：
 
 ```bash
---conf spark.driver.memory=1g \
---conf spark.kubernetes.driver.request.cores=500m \
+--conf spark.driver.memory=512m \
+--conf spark.kubernetes.driver.request.cores=50m \
 --conf spark.executor.instances=2 \
---conf spark.executor.memory=1g \
+--conf spark.executor.memory=512m \
 --conf spark.executor.cores=1 \
---conf spark.kubernetes.executor.request.cores=500m
+--conf spark.kubernetes.executor.request.cores=50m
 ```
 
-`500m` 表示 0.5 个 CPU；CPU request 供 Kubernetes 调度器判断节点是否有足够的可分配容量，和节点瞬时 CPU 使用率不是一回事。`spark.executor.cores` 控制 Executor 可用于并发任务的核心数；Kubernetes CPU request 可单独设置。这里只设置 request，不表示设置了 CPU limit。容器实际内存还包括 Spark 配置的 memory overhead 等部分，不能只按 JVM 堆大小估算。
+`50m` 表示 0.05 个 CPU；CPU request 供 Kubernetes 调度器判断节点是否有足够的可分配容量，和节点瞬时 CPU 使用率不是一回事。`spark.executor.cores=1` 表示一个并发任务槽，不能设为小数；Kubernetes CPU request 可单独设置为 `50m`。这里只设置 request，不表示设置了 CPU limit。`512m` 是 JVM 堆内存，默认还需至少 384 MiB 的 memory overhead，所以每个 Pod 的内存请求约为 896 MiB。
 
 例如，一个 Driver 和两个 Executor 的 CPU request 合计为 1.5 CPU，但每个 Pod 必须分别能放进某个节点，还需考虑其他工作负载的资源请求、节点污点和调度约束。实例数可以通过动态分配等配置改变，实际 Executor 数量不一定始终等于初始请求。
 
