@@ -126,7 +126,7 @@ RoleBinding 的 `Subjects` 应包含 `spark` ServiceAccount，`Role` 应为 `spa
 --conf spark.kubernetes.authenticate.driver.serviceAccountName=spark
 ```
 
-这两行是提交命令的参数，不能单独执行。Spark 使用它们为新建的 Driver Pod 设置 `spark-lab/spark` ServiceAccount。无需将提交机器的 kubeconfig 用户绑定到该 ServiceAccount，也无需让两者使用相同身份。[完整提交示例](submit-spark-on-kubernetes.md)已包含这两个参数。
+这两行是提交命令的参数，不能单独执行。Spark 使用它们为新建的 Driver Pod 设置 `spark-lab/spark` ServiceAccount。无需将提交机器的 kubeconfig 用户绑定到该 ServiceAccount，也无需让两者使用相同身份。[完整提交示例](../hello-world/submit-spark-on-kubernetes.md)已包含这两个参数。
 
 ### 4.4 验证 Driver 实际使用的身份
 

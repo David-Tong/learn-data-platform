@@ -56,4 +56,4 @@ kubectl get nodes
 
 ## 5. 提交任务
 
-机器准备完成后，先由集群管理员按[准备 Kubernetes 环境](provision-spark-on-kubernetes.md)配置 Namespace 和 Driver ServiceAccount，再按[提交 Spark 任务](submit-spark-on-kubernetes.md)运行 SparkPi。提交时使用 Kubernetes API 地址和 `apache/spark:4.3.0` 镜像；Kubernetes 节点必须能从 Docker Hub 拉取镜像。
+机器准备完成后，先由集群管理员按[准备 Kubernetes 环境](provision-spark-on-kubernetes.md)配置 Namespace 和 Driver ServiceAccount，再按[提交 Spark 任务](../hello-world/submit-spark-on-kubernetes.md)运行 SparkPi。提交时使用 Kubernetes API 地址和 `apache/spark:4.3.0` 镜像；Kubernetes 节点必须能从 Docker Hub 拉取镜像。

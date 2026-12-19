@@ -1,6 +1,6 @@
 # 在 Kubernetes 上提交 Spark 任务
 
-本文从 Windows Git Bash 使用 `spark-submit.cmd` 提交 SparkPi，使用现成的 `apache/spark:4.3.0` 镜像。请先完成[提交机器配置](setup-spark-submission-machine.md)和 [Kubernetes 环境准备](provision-spark-on-kubernetes.md)。
+本文从 Windows Git Bash 使用 `spark-submit.cmd` 提交 SparkPi，使用现成的 `apache/spark:4.3.0` 镜像。请先完成[提交机器配置](../provision/setup-spark-submission-machine.md)和 [Kubernetes 环境准备](../provision/provision-spark-on-kubernetes.md)。
 
 ## 1. 在提交机器检查准备情况
 
@@ -79,19 +79,21 @@ export KUBE_API=https://master:6443
   10
 ```
 
-这个命令运行的是镜像自带的 SparkPi 示例：`--class` 指定入口类，最后的 `10` 是传给程序的参数。`local:///` 指 Driver 容器镜像内的文件。提交客户端会创建 Driver Pod；Driver 启动后，再向 Kubernetes 请求创建一个 Executor。观察窗口通常先显示 Driver，再显示 Executor；任务很快结束时 Executor 可能随即被清理。提交程序默认会等待应用完成。
+这个命令运行的是 Spark 自带的 **SparkPi 示例**，通过随机采样估算圆周率 π，用来验证 Spark 在 Kubernetes 上的提交和执行链路。它不读取业务数据，也不处理提交机器上的文件。
+
+程序在正方形内随机取点，统计落在内切圆中的点所占的比例，再据此估算 π。每次采样的结果不同，因此估算值也会略有差异。
+
+- `--class org.apache.spark.examples.SparkPi` 指定程序的入口类。
+- `local:///opt/spark/examples/jars/...jar` 指向 Driver 容器镜像内自带的示例 JAR，不是 Windows 本地路径。
+- 最后的 `10` 是传给程序的参数，指定 10 个分区，总共进行约 100 万次随机采样。
+
+提交客户端会创建 Driver Pod；Driver 启动后，再向 Kubernetes 请求创建一个 Executor。Driver 把分区计算交给 Executor，汇总结果后在日志中输出 `Pi is roughly ...`。这里配置了一个 Executor 和一个任务槽，因此 10 个分区通常依次执行。观察窗口通常先显示 Driver，再显示 Executor；任务很快结束时 Executor 可能随即被清理。提交程序默认会等待应用完成。
 
 本示例将 Driver 和 Executor 的 Kubernetes CPU request 各设为 `50m`（0.05 CPU），JVM 堆内存各设为 `512m`，并只请求一个 Executor。Pod 的内存请求还包括 Spark 内存开销，默认至少 384 MiB，因此每个 Pod 默认约需 896 MiB。CPU request 是调度预留，并不是 CPU 上限；集群仍需有足够可分配 CPU、内存，并允许这两个 Pod 分别调度。实际性能取决于节点负载。
 
-`spark.executor.cores=1` 表示 Executor 同时运行一个任务，是并发任务槽的整数配置，并不改变上面设置的 50m CPU request。`512m` 是给玩具应用留有少量余量的低内存配置，并非保证所有环境都能运行的绝对最小值；内存太低可能导致启动失败或容器内存不足。命名空间的 LimitRange 等策略也可能影响实际请求或阻止创建 Pod。
+每个 Executor Pod 运行一个 Executor 进程，但一个 Pod 并不是只执行一个任务：Executor 可以在生命周期内执行多个任务。`spark.executor.cores` 和每个任务所需的核心数共同决定并发数；默认 `spark.task.cpus=1`，所以本例的 `spark.executor.cores=1` 表示这个 Executor 通常同时运行一个任务，10 个分区的任务会陆续执行。如果有两个 Executor，每个配置两个核心，且每个任务需要一个核心，则通常最多可以同时运行四个任务。
 
-如果之前已提交的 Driver 仍为 Pending，更改命令不会更新已有 Pod。可以在另一个 Git Bash 窗口停止旧任务，然后重新运行上面的命令：
-
-```bash
-kubectl delete pod spark-pi-c83819a28c35a9e7-driver -n spark-lab
-```
-
-请先确认 Pod 名称确实属于需要停止的旧任务；删除 Driver Pod 会终止该应用，原来等待的提交命令也会结束。重新提交后 Pod 名称会变化。如果 Driver 仍处于 Pending，请参照 [Driver Pod Pending 排查](ref/spark-driver-pending.md)。
+`spark.executor.cores` 是 Spark 的任务并发配置，并不改变上面设置的 Kubernetes CPU request `50m`。`512m` 是给玩具应用留有少量余量的低内存配置，并非保证所有环境都能运行的绝对最小值；内存太低可能导致启动失败或容器内存不足。命名空间的 LimitRange 等策略也可能影响实际请求或阻止创建 Pod。
 
 ## 6. 查看结果和排查
 
@@ -103,6 +105,15 @@ kubectl logs -n spark-lab <driver-pod-name>
 ```
 
 将 `<driver-pod-name>` 替换为实际名称，不输入尖括号。日志中出现 `Pi is roughly` 表明计算完成。Driver Pod 可能在任务结束后保留。
+
+本次实验的 Driver 日志输出：
+
+```text
+26/12/19 03:12:52 INFO DAGScheduler: Job 0 finished: reduce at SparkPi.scala:38, took 42834.602185 ms
+Pi is roughly 3.1418311418311418
+```
+
+`Job 0 finished` 表示这个 Spark 作业已完成，耗时约 42.8 秒；下一行是 π 的估算值。由于程序使用随机采样，每次结果可能不同。进一步确认 Driver Pod 最终状态为 `Succeeded`、容器退出码为 `0`，可以验证整个应用正常结束。
 
 这次轻量级任务的提交日志显示 Driver 已调度到 `slave3`，最后容器以 `exit code: 0`、`termination reason: Completed` 退出，Pod 状态变为 `Succeeded`。这表明 Driver 正常结束；提交日志没有包含 Pi 的计算值，仍需查看 Driver 日志确认结果：
 
@@ -121,7 +132,28 @@ kubectl get events -n spark-lab --sort-by=.lastTimestamp
 
 `ImagePullBackOff` 通常表示节点无法拉取镜像；确认节点能访问 Docker Hub。Driver 启动但没有 Executor 时，检查 Driver 日志、ServiceAccount 权限和资源配额。
 
-## 7. 换成自己的任务
+如果 Driver 一直处于 Pending，请参照 [Driver Pod Pending 排查](ref/spark-driver-pending.md)。更改提交命令不会更新已有 Pod；需要停止旧任务后重新提交。
+
+## 7. 实验结束后清理
+
+先确认结果并查看本次实验留下的 Pod：
+
+```bash
+kubectl get pods -n spark-lab
+```
+
+Executor Pod 通常会在应用结束后自动清理，Driver Pod 可能保留。确认名称属于本次实验后，删除该 Driver Pod：
+
+```bash
+kubectl delete pod -n spark-lab <driver-pod-name>
+kubectl get pods -n spark-lab
+```
+
+将 `<driver-pod-name>` 替换为实际名称，不输入尖括号。删除 Driver Pod 会同时删除其容器日志，请先保存需要保留的结果；如果任务仍在运行，删除 Driver 会终止应用。若确认属于该应用的 Executor Pod 仍然保留，可用同样的 `kubectl delete pod -n spark-lab <executor-pod-name>` 单独删除，并再次检查 Pod 列表。
+
+这里保留 `spark-lab` Namespace、ServiceAccount 和权限配置，供后续实验复用。它们是共享的环境资源，不要仅为清理一次任务而直接删除 Namespace。
+
+## 8. 换成自己的任务
 
 上面的 SparkPi 用来确认提交链路可用。提交自己的 Java 或 Scala 任务时，保留 Kubernetes、Namespace、ServiceAccount 和镜像配置，将 `--class` 改为你的入口类，并将应用资源和参数改为自己的值。`local:///` 只有在 JAR 已经存在于 Driver 镜像或挂载卷的对应路径时才能使用；现成的 `apache/spark:4.3.0` 镜像不会自动包含你的业务 JAR。也可以使用 Driver 能访问的远程资源，并确认对应连接器、凭证和依赖已准备好。
 

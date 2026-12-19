@@ -2,6 +2,8 @@
 
 在 Spark 原生 Kubernetes 模式下，每次提交的 Spark 应用都有一个 Driver；Driver 在一个 Pod 中运行，负责向 Kubernetes 申请 Executor Pod。Executor 在集群内执行任务的数据处理工作。
 
+提交请求、Pod 创建和 Executor 注册的内部流程见 [Spark 在 Kubernetes 上提交和创建 Pod 的内部流程](spark-kubernetes-submission-under-the-hood.md)。
+
 ```text
 Windows 提交机器                    Kubernetes 集群
 spark-submit.cmd ──创建请求──> API Server ──> Driver Pod
@@ -34,7 +36,7 @@ Executor 是 Spark 应用的工作进程，负责执行 Driver 分配的任务�
 
 ## 3. 从提交到运行
 
-以 [SparkPi 提交示例](submit-spark-on-kubernetes.md)为例：
+以 [SparkPi 提交示例](../lab/hello-world/submit-spark-on-kubernetes.md)为例：
 
 1. 提交机器使用 kubeconfig 对应身份向 Kubernetes API 创建 Driver Pod。
 2. Kubernetes 为 Driver 选择节点，节点拉取 `apache/spark:4.3.0` 镜像并启动 Driver。
@@ -60,7 +62,7 @@ Executor 是 Spark 应用的工作进程，负责执行 Driver 分配的任务�
 --conf spark.kubernetes.authenticate.driver.serviceAccountName=spark
 ```
 
-这两行是 `spark-submit.cmd` 的参数，不能单独执行。权限配置和验证方法见[准备 Kubernetes 环境](provision-spark-on-kubernetes.md)。
+这两行是 `spark-submit.cmd` 的参数，不能单独执行。权限配置和验证方法见[准备 Kubernetes 环境](../lab/provision/provision-spark-on-kubernetes.md)。
 
 ## 5. CPU 和内存
 
@@ -88,7 +90,7 @@ kubectl logs <pod-name> -n spark-lab
 kubectl get events -n spark-lab --sort-by=.lastTimestamp
 ```
 
-将 `<pod-name>` 替换为实际名称，不输入尖括号。`describe` 的 Events 可显示调度和启动问题；日志用于查看已启动容器的输出。如果 Pod 一直 Pending 且还未分配节点，先看 Events，不能仅凭状态确定原因。[Driver Pending 排查](ref/spark-driver-pending.md)记录了本实验的例子。
+将 `<pod-name>` 替换为实际名称，不输入尖括号。`describe` 的 Events 可显示调度和启动问题；日志用于查看已启动容器的输出。如果 Pod 一直 Pending 且还未分配节点，先看 Events，不能仅凭状态确定原因。[Driver Pending 排查](../lab/hello-world/ref/spark-driver-pending.md)记录了本实验的例子。
 
 Driver 配置的 ServiceAccount 可以通过以下命令确认：
 
@@ -98,4 +100,4 @@ kubectl get pod <driver-pod-name> -n spark-lab \
 echo
 ```
 
-输出 `spark` 表示该 Driver Pod 配置使用名为 `spark` 的 ServiceAccount。查看完整的提交和结果验证流程，请参照[提交 Spark 任务](submit-spark-on-kubernetes.md)。
+输出 `spark` 表示该 Driver Pod 配置使用名为 `spark` 的 ServiceAccount。查看完整的提交和结果验证流程，请参照[提交 Spark 任务](../lab/hello-world/submit-spark-on-kubernetes.md)。
