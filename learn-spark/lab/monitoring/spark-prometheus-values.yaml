@@ -1,0 +1,26 @@
+extraScrapeConfigs: |
+  # This is a scrape_configs entry, not a standalone Prometheus configuration.
+  - job_name: spark-executors
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    metrics_path: /metrics/executors/prometheus/
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [spark-lab]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_spark_role]
+        action: keep
+        regex: driver
+      - source_labels: [__meta_kubernetes_pod_phase]
+        action: keep
+        regex: Running
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: spark-ui
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - source_labels: [__meta_kubernetes_pod_label_spark_app_name]
+        target_label: spark_app
+      - source_labels: [__meta_kubernetes_pod_label_spark_app_selector]
+        target_label: spark_app_id
