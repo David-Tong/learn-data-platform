@@ -1,0 +1,7 @@
+order_id,order_date,product,quantity,unit_price_cents,status
+1001,2026-12-18,coffee,2,2500,paid
+1002,2026-12-18,tea,1,1800,paid
+1003,2026-12-18,coffee,1,2500,cancelled
+1004,2026-12-19,coffee,1,2500,paid
+1005,2026-12-19,tea,3,1800,paid
+1006,2026-12-19,coffee,2,2500,paid

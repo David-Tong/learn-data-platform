@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+spec:
+  containers:
+    - name: spark-kubernetes-driver
+      volumeMounts:
+        - name: daily-sales-files
+          mountPath: /opt/spark/business-example
+          readOnly: true
+  volumes:
+    - name: daily-sales-files
+      configMap:
+        name: spark-daily-sales-files

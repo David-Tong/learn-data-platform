@@ -1,6 +1,6 @@
 # 在 Kubernetes 上提交 Spark 任务
 
-本文从 Windows Git Bash 使用 `spark-submit.cmd` 提交 SparkPi，使用现成的 `apache/spark:4.3.0` 镜像。请先完成[提交机器配置](../provision/setup-spark-submission-machine.md)和 [Kubernetes 环境准备](../provision/provision-spark-on-kubernetes.md)。
+本文从 Windows Git Bash 使用 `spark-submit.cmd` 提交 SparkPi，使用现成的 `apache/spark:4.3.0` 镜像。请先完成[提交机器配置](../provision/setup-spark-submission-machine.md)、[Kubernetes 环境准备](../provision/provision-spark-on-kubernetes.md)和 [History Server 共享存储准备](spark-web-ui.md)。本命令要求 `spark-lab` 中已有可写的共享 PVC `spark-event-logs`；没有它，Driver 可能无法启动或记录事件日志。
 
 ## 1. 在提交机器检查准备情况
 
@@ -13,6 +13,7 @@ java -version
 kubectl config current-context
 kubectl get namespace spark-lab
 kubectl get serviceaccount spark -n spark-lab
+kubectl get pvc spark-event-logs -n spark-lab
 kubectl auth can-i create pods -n spark-lab
 kubectl auth can-i watch pods -n spark-lab
 ```
@@ -69,6 +70,11 @@ export KUBE_API=https://master:6443
   --conf spark.kubernetes.namespace=spark-lab \
   --conf spark.kubernetes.authenticate.driver.serviceAccountName=spark \
   --conf spark.kubernetes.container.image=apache/spark:4.3.0 \
+  --conf spark.eventLog.enabled=true \
+  --conf spark.eventLog.dir=file:///opt/spark-events \
+  --conf spark.kubernetes.driver.volumes.persistentVolumeClaim.eventlogs.options.claimName=spark-event-logs \
+  --conf spark.kubernetes.driver.volumes.persistentVolumeClaim.eventlogs.mount.path=/opt/spark-events \
+  --conf spark.kubernetes.driver.volumes.persistentVolumeClaim.eventlogs.mount.readOnly=false \
   --conf spark.kubernetes.driver.request.cores=50m \
   --conf spark.driver.memory=512m \
   --conf spark.executor.instances=1 \
@@ -134,6 +140,10 @@ kubectl get events -n spark-lab --sort-by=.lastTimestamp
 
 如果 Driver 一直处于 Pending，请参照 [Driver Pod Pending 排查](ref/spark-driver-pending.md)。更改提交命令不会更新已有 Pod；需要停止旧任务后重新提交。
 
+### 使用图形界面查看任务
+
+运行中的应用可以通过 Driver 的 Spark UI 查看 Jobs、Stages 和 Executors；若希望集中查看多个已配置事件日志的应用，可以部署 Spark History Server。具体配置和访问步骤见 [Spark 图形界面](spark-web-ui.md)。SparkPi 运行较快，单次运行可能在建立端口转发前就已结束；History Server 需要在提交前启用事件日志，不能恢复此前未记录的任务。
+
 ## 7. 实验结束后清理
 
 先确认结果并查看本次实验留下的 Pod：
@@ -153,8 +163,3 @@ kubectl get pods -n spark-lab
 
 这里保留 `spark-lab` Namespace、ServiceAccount 和权限配置，供后续实验复用。它们是共享的环境资源，不要仅为清理一次任务而直接删除 Namespace。
 
-## 8. 换成自己的任务
-
-上面的 SparkPi 用来确认提交链路可用。提交自己的 Java 或 Scala 任务时，保留 Kubernetes、Namespace、ServiceAccount 和镜像配置，将 `--class` 改为你的入口类，并将应用资源和参数改为自己的值。`local:///` 只有在 JAR 已经存在于 Driver 镜像或挂载卷的对应路径时才能使用；现成的 `apache/spark:4.3.0` 镜像不会自动包含你的业务 JAR。也可以使用 Driver 能访问的远程资源，并确认对应连接器、凭证和依赖已准备好。
-
-提交机器上的本地路径不能直接被集群中的 Driver 当作容器内路径读取；不要把 `local:///` 当作 Windows 本地文件路径。

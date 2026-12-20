@@ -28,7 +28,7 @@ kubectl create namespace spark-lab
 
 ## 3. 配置 Driver ServiceAccount 和权限
 
-在提交机器创建 `spark-rbac.yaml`，保存以下内容。集群管理员需拥有创建这些资源的权限：
+[spark-rbac.yaml](spark-rbac.yaml) 的内容如下。集群管理员需拥有创建这些资源的权限：
 
 ```yaml
 apiVersion: v1
@@ -62,7 +62,7 @@ roleRef:
   name: spark-driver
 ```
 
-在文件所在目录执行：
+应用配置并验证：
 
 ```bash
 kubectl apply -f spark-rbac.yaml
