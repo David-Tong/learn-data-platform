@@ -61,7 +61,7 @@ kubectl get pods -n spark-lab
 cd ~/spark-lab/spark-4.3.0-bin-hadoop3
 export KUBE_API=https://master:6443
 
-./bin/spark-submit.cmd \
+MSYS_NO_PATHCONV=1 ./bin/spark-submit.cmd \
   --master "k8s://${KUBE_API}" \
   --deploy-mode cluster \
   --name spark-pi \

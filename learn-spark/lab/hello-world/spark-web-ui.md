@@ -127,7 +127,7 @@ kubectl get service spark-history-server -n spark-lab
 kubectl get nodes -o wide
 ```
 
-在浏览器打开 `http://<节点IP>:30080`，将 `<节点IP>` 替换为提交机器能够访问的 Kubernetes 节点 IP。确保节点网络和防火墙允许访问 30080；若端口已被占用或不在集群允许的 NodePort 范围内，修改 Service 文件中的 `nodePort`。初次启动时列表为空是正常的。界面列出同一日志目录中的已完成和未完成应用；事件写入和 History Server 扫描可能存在延迟。若 Deployment 无法启动，查看 Pod 事件、PVC 挂载和目录权限。此 Service 会在节点网络上暴露界面，请按集群环境限制访问。
+在浏览器打开 `http://<节点IP>:30080`，将 `<节点IP>` 替换为提交机器能够访问的 Kubernetes 节点 IP。确保节点网络和防火墙允许访问 30080；若端口已被占用或不在集群允许的 NodePort 范围内，修改 Service 文件中的 `nodePort`。初次启动时列表为空是正常的。界面列出同一日志目录中的已完成和未完成应用；事件写入和 History Server 扫描可能存在延迟。如果应用没有显示，参照 [History Server 没有显示应用排查](ref/spark-web-ui.md)。若 Deployment 无法启动，查看 Pod 事件、PVC 挂载和目录权限。此 Service 会在节点网络上暴露界面，请按集群环境限制访问。
 
 ## 3. 提交应用时开启事件日志
 

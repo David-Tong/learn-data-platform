@@ -30,7 +30,7 @@ Pod 模板将 ConfigMap 挂载到 Driver 的 `/opt/spark/business-example`。本
 
 ```bash
 export KUBE_API=https://master:6443
-"$HOME/spark-lab/spark-4.3.0-bin-hadoop3/bin/spark-submit.cmd" \
+MSYS_NO_PATHCONV=1 "$HOME/spark-lab/spark-4.3.0-bin-hadoop3/bin/spark-submit.cmd" \
   --master "k8s://${KUBE_API}" \
   --deploy-mode cluster \
   --name daily-sales \
@@ -52,7 +52,7 @@ export KUBE_API=https://master:6443
   local:///opt/spark/business-example/daily_sales.py
 ```
 
-`local:///` 指 Driver 容器内的路径，并非提交机器的路径。模板文件由提交端读取，程序和 CSV 则通过 ConfigMap 挂载到 Driver。汇总表仅输出到 Driver 容器日志；Spark 事件日志另外写入共享 PVC，可通过 History Server 查看应用执行记录。
+`MSYS_NO_PATHCONV=1` 禁止 Git Bash 将本次命令中的容器挂载路径转换为 Windows 路径。`local:///` 指 Driver 容器内的路径，并非提交机器的路径。模板文件由提交端读取，程序和 CSV 则通过 ConfigMap 挂载到 Driver。汇总表仅输出到 Driver 容器日志；Spark 事件日志另外写入共享 PVC，可通过 History Server 查看应用执行记录。
 
 ## 3. 验证结果
 

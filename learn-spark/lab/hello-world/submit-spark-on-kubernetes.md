@@ -62,7 +62,7 @@ kubectl get pods -n spark-lab -w
 cd ~/spark-lab/spark-4.3.0-bin-hadoop3
 export KUBE_API=https://master:6443
 
-./bin/spark-submit.cmd \
+MSYS_NO_PATHCONV=1 ./bin/spark-submit.cmd \
   --master "k8s://${KUBE_API}" \
   --deploy-mode cluster \
   --name spark-pi \
@@ -86,6 +86,8 @@ export KUBE_API=https://master:6443
 ```
 
 这个命令运行的是 Spark 自带的 **SparkPi 示例**，通过随机采样估算圆周率 π，用来验证 Spark 在 Kubernetes 上的提交和执行链路。它不读取业务数据，也不处理提交机器上的文件。
+
+命令前的 `MSYS_NO_PATHCONV=1` 禁用本次命令的 Git Bash 参数路径自动转换，避免容器挂载路径 `/opt/spark-events` 被改写为 Windows 路径。已有 Pod 的挂载路径不会自动改变；修改后需要重新提交。
 
 程序在正方形内随机取点，统计落在内切圆中的点所占的比例，再据此估算 π。每次采样的结果不同，因此估算值也会略有差异。
 
@@ -162,4 +164,30 @@ kubectl get pods -n spark-lab
 将 `<driver-pod-name>` 替换为实际名称，不输入尖括号。删除 Driver Pod 会同时删除其容器日志，请先保存需要保留的结果；如果任务仍在运行，删除 Driver 会终止应用。若确认属于该应用的 Executor Pod 仍然保留，可用同样的 `kubectl delete pod -n spark-lab <executor-pod-name>` 单独删除，并再次检查 Pod 列表。
 
 这里保留 `spark-lab` Namespace、ServiceAccount 和权限配置，供后续实验复用。它们是共享的环境资源，不要仅为清理一次任务而直接删除 Namespace。
+
+例如，一次实验结束后，Driver 和 Executor 都仍保留，而 History Server 正在运行：
+
+```text
+NAME                                    READY   STATUS      RESTARTS   AGE
+spark-history-server-5866c55cd9-r6gtd   1/1     Running     0          7m15s
+spark-pi-078638a28c472cc1-driver        0/1     Completed   0          21h
+spark-pi-d31deda28c4870c4-exec-1        0/1     Completed   0          21h
+```
+
+确认这两个 SparkPi Pod 确实属于需要清理的已结束任务后，可以一起删除：
+
+```bash
+kubectl delete pod -n spark-lab \
+  spark-pi-078638a28c472cc1-driver \
+  spark-pi-d31deda28c4870c4-exec-1
+kubectl get pods -n spark-lab
+```
+
+这些名称仅适用于上述运行；其他运行请替换为实际名称，保留 History Server Pod。Executor 通常会自动清理，但也可能因 Driver 退出过程、配置或集群状态而保留，不能仅凭 Pod 列表判断具体原因。删除前如需保存 Driver 容器日志，可执行：
+
+```bash
+kubectl logs -n spark-lab spark-pi-078638a28c472cc1-driver > spark-pi-driver.log
+```
+
+删除 Pod 不会删除共享 PVC 中的 Spark 事件日志；但未启用事件日志的旧任务不会因此出现在 History Server 中。
 
