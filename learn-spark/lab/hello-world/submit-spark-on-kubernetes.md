@@ -123,6 +123,8 @@ Pi is roughly 3.1418311418311418
 
 `Job 0 finished` 表示这个 Spark 作业已完成，耗时约 42.8 秒；下一行是 π 的估算值。由于程序使用随机采样，每次结果可能不同。进一步确认 Driver Pod 最终状态为 `Succeeded`、容器退出码为 `0`，可以验证整个应用正常结束。
 
+如果已配置 History Server，也可以在 `http://<节点IP>:30080` 的应用列表中找到 `Spark Pi`，点击应用 ID 查看 Jobs、Stages、Tasks 和耗时。History Server 展示的是事件日志中的运行记录，通常不包含程序打印的 `Pi is roughly ...`；要查看计算结果，请使用上面的 `kubectl logs` 命令读取对应 Driver 的容器日志。Driver Pod 删除后，`kubectl logs` 无法再读取其容器日志，如需保留结果，请在清理前保存日志。
+
 这次轻量级任务的提交日志显示 Driver 已调度到 `slave3`，最后容器以 `exit code: 0`、`termination reason: Completed` 退出，Pod 状态变为 `Succeeded`。这表明 Driver 正常结束；提交日志没有包含 Pi 的计算值，仍需查看 Driver 日志确认结果：
 
 ```bash
@@ -145,6 +147,10 @@ kubectl get events -n spark-lab --sort-by=.lastTimestamp
 ### 使用图形界面查看任务
 
 运行中的应用可以通过 Driver 的 Spark UI 查看 Jobs、Stages 和 Executors；若希望集中查看多个已配置事件日志的应用，可以部署 Spark History Server。具体配置和访问步骤见 [Spark 图形界面](spark-web-ui.md)。SparkPi 运行较快，单次运行可能在建立端口转发前就已结束；History Server 需要在提交前启用事件日志，不能恢复此前未记录的任务。
+
+History Server 的应用详情页面主要展示 Jobs、Stages 和 Tasks 等执行信息，通常不能直接看到程序标准输出中的 `Pi is roughly ...`。如果集群提供能查看 Pod 容器日志的图形界面（例如 Kubernetes Dashboard），可以找到对应的 Driver Pod，打开其容器的 **Logs**，查找这行结果；界面的可用性和访问权限取决于集群配置。本实验没有部署这类日志界面。
+
+也可以按本节前面的 `kubectl logs` 命令查看结果。Driver Pod 删除后，容器日志通常无法再通过 Kubernetes 查看；如果需要长期在界面中查看历史输出，需要提前保存日志或接入集中日志系统。History Server 的 Spark 事件日志不能替代容器日志。
 
 ## 7. 实验结束后清理
 
