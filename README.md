@@ -1,2 +1,2 @@
-# learn-data-platform
-Learn Data Platform
+# learn-spark
+Learn Spark
