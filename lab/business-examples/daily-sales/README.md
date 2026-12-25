@@ -6,7 +6,7 @@
 
 ## 1. 准备
 
-先完成[环境准备](../../provision/README.md)、[SparkPi 实验](../../hello-world/submit-spark-on-kubernetes.md)和 [History Server 共享存储准备](../../hello-world/spark-web-ui.md)。本命令要求 `spark-lab` 中已有可写的共享 PVC `spark-event-logs`；没有它，Driver 可能无法启动或记录事件日志。本例使用 `apache/spark:4.3.0` 镜像及其 Python 环境；Driver 和 Executor 均需能运行 Python。如果使用其他镜像，请确保它包含与 Spark 兼容的 Python 和 PySpark 环境。
+先完成[环境准备](../../provision/README.md)、[SparkPi 实验](../../hello-world/submit-spark-on-kubernetes.md)和 [History Server 共享存储准备](../../history-server/README.md)。本命令要求 `spark-lab` 中已有可写的共享 PVC `spark-event-logs`；没有它，Driver 可能无法启动或记录事件日志。本例使用 `apache/spark:4.3.0` 镜像及其 Python 环境；Driver 和 Executor 均需能运行 Python。如果使用其他镜像，请确保它包含与 Spark 兼容的 Python 和 PySpark 环境。
 
 在提交机器的 Git Bash 进入本目录（根据仓库实际位置调整路径），确认文件存在：
 

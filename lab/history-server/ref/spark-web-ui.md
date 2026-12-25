@@ -8,7 +8,7 @@ History Server 可以通过 `http://192.168.1.235:30080/` 打开，页面显示�
 
 进一步查看 `kubectl describe pod`，发现 `eventlogs` 的挂载位置是 `C:/Program Files/Git/opt/spark-events`，而期望的容器路径是 `/opt/spark-events`。这是 Git Bash 启动 Windows 程序时自动改写参数路径造成的：PVC 没有挂载到 Spark 配置的事件日志目录。这是明确的配置错误，但具体退出异常仍需查看 Driver 日志确认。
 
-在 Git Bash 中重新提交时，在 `spark-submit.cmd` 前加 `MSYS_NO_PATHCONV=1`，使该次命令的参数不被自动转换；[SparkPi 提交命令](../submit-spark-on-kubernetes.md)已包含此设置。旧 Pod 的规格不会自动更新，需要重新提交。检查新 Driver 的 `kubectl describe pod`，确认 `Mounts` 中显示 `/opt/spark-events from eventlogs (rw)`；再查看 Driver 日志和最终状态。若正确挂载后仍失败，继续检查下面的日志和目录权限。
+在 Git Bash 中重新提交时，在 `spark-submit.cmd` 前加 `MSYS_NO_PATHCONV=1`，使该次命令的参数不被自动转换；[SparkPi 提交命令](../../hello-world/submit-spark-on-kubernetes.md)已包含此设置。旧 Pod 的规格不会自动更新，需要重新提交。检查新 Driver 的 `kubectl describe pod`，确认 `Mounts` 中显示 `/opt/spark-events from eventlogs (rw)`；再查看 Driver 日志和最终状态。若正确挂载后仍失败，继续检查下面的日志和目录权限。
 
 页面上的“没有已完成应用”也不代表 History Server 一定故障：应用可能失败、尚未完成，事件日志可能尚未写入或被扫描。页面的 `Last updated` 接近 Driver 退出时间，也不能单凭这一点排除扫描延迟。先点击 **Show incomplete applications**，等待一会儿再刷新；是否出现仍取决于应用是否成功写出可读取的事件日志。
 
@@ -44,9 +44,9 @@ kubectl exec -n spark-lab deployment/spark-history-server -- sh -c 'id; ls -ld /
 
 ## 3. 修复后验证
 
-根据 Driver 日志中的具体错误修复问题，再按 [SparkPi 实验](../submit-spark-on-kubernetes.md)提交新应用。确认 Driver 最终为 `Succeeded`、退出码为 `0`，并在其日志中找到 `Pi is roughly`；等待 History Server 扫描后刷新应用列表。事件日志和计算结果分别用于查看执行记录和验证计算结果。
+根据 Driver 日志中的具体错误修复问题，再按 [SparkPi 实验](../../hello-world/submit-spark-on-kubernetes.md)提交新应用。确认 Driver 最终为 `Succeeded`、退出码为 `0`，并在其日志中找到 `Pi is roughly`；等待 History Server 扫描后刷新应用列表。事件日志和计算结果分别用于查看执行记录和验证计算结果。
 
-History Server 的配置及访问方式见 [Spark 图形界面](../spark-web-ui.md)。
+History Server 的配置及访问方式见 [History Server 指南](../README.md)。
 
 ## 4. 清理这次失败的应用
 

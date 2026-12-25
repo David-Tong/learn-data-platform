@@ -1,6 +1,6 @@
 # 在 Kubernetes 上提交 Spark 任务
 
-本文从 Windows Git Bash 使用 `spark-submit.cmd` 提交 SparkPi，使用现成的 `apache/spark:4.3.0` 镜像。请先完成[提交机器配置](../provision/setup-spark-submission-machine.md)、[Kubernetes 环境准备](../provision/provision-spark-on-kubernetes.md)和 [History Server 共享存储准备](spark-web-ui.md)。本命令要求 `spark-lab` 中已有可写的共享 PVC `spark-event-logs`；没有它，Driver 可能无法启动或记录事件日志。
+本文从 Windows Git Bash 使用 `spark-submit.cmd` 提交 SparkPi，使用现成的 `apache/spark:4.3.0` 镜像。请先完成[提交机器配置](../provision/setup-spark-submission-machine.md)、[Kubernetes 环境准备](../provision/provision-spark-on-kubernetes.md)和 [History Server 共享存储准备](../history-server/README.md)。本命令要求 `spark-lab` 中已有可写的共享 PVC `spark-event-logs`；没有它，Driver 可能无法启动或记录事件日志。
 
 ## 1. 在提交机器检查准备情况
 
@@ -148,7 +148,16 @@ kubectl get events -n spark-lab --sort-by=.lastTimestamp
 
 ### 使用图形界面查看任务
 
-运行中的应用可以通过 Driver 的 Spark UI 查看 Jobs、Stages 和 Executors；若希望集中查看多个已配置事件日志的应用，可以部署 Spark History Server。具体配置和访问步骤见 [Spark 图形界面](spark-web-ui.md)。SparkPi 运行较快，单次运行可能在建立端口转发前就已结束；History Server 需要在提交前启用事件日志，不能恢复此前未记录的任务。
+运行中的应用可以通过 Driver 的 Spark UI 查看 Jobs、Stages 和 Executors；若希望集中查看多个已配置事件日志的应用，可以部署 Spark History Server。具体配置和访问步骤见 [History Server 指南](../history-server/README.md)。SparkPi 运行较快，单次运行可能在建立端口转发前就已结束；History Server 需要在提交前启用事件日志，不能恢复此前未记录的任务。
+
+Driver 运行时，可在提交机器的 Git Bash 中找到 Pod 并建立端口转发：
+
+```bash
+kubectl get pods -n spark-lab
+kubectl port-forward -n spark-lab pod/<driver-pod-name> 4040:4040
+```
+
+将 `<driver-pod-name>` 替换为实际名称，不输入尖括号。保持命令运行，在浏览器打开 `http://localhost:4040`，查看 Jobs、Stages 和 Executors；按 `Ctrl+C` 停止转发。提交机器需要能访问 Kubernetes API 并有端口转发权限。Driver 退出后实时 UI 不再可用；已结束的 Pod 无法端口转发，完成后的记录需事先启用事件日志并使用 History Server 查看。
 
 History Server 的应用详情页面主要展示 Jobs、Stages 和 Tasks 等执行信息，通常不能直接看到程序标准输出中的 `Pi is roughly ...`。如果集群提供能查看 Pod 容器日志的图形界面（例如 Kubernetes Dashboard），可以找到对应的 Driver Pod，打开其容器的 **Logs**，查找这行结果；界面的可用性和访问权限取决于集群配置。本实验没有部署这类日志界面。
 

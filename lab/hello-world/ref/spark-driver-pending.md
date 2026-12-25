@@ -55,7 +55,7 @@ kubectl get pods -n spark-lab
 
 ### 2. 重新提交轻量级 SparkPi
 
-新 Driver 由 `spark-submit` 创建。先按 [History Server 指南](../spark-web-ui.md)准备可写的共享 PVC `spark-event-logs`；PVC 缺失或无法挂载也可能使 Driver 无法启动。在**安装了 Spark 的 Windows 电脑的 Git Bash** 中执行以下命令，路径或 API 地址不同的话先按实际环境修改：
+新 Driver 由 `spark-submit` 创建。先按 [History Server 指南](../../history-server/README.md)准备可写的共享 PVC `spark-event-logs`；PVC 缺失或无法挂载也可能使 Driver 无法启动。在**安装了 Spark 的 Windows 电脑的 Git Bash** 中执行以下命令，路径或 API 地址不同的话先按实际环境修改：
 
 ```bash
 cd ~/spark-lab/spark-4.3.0-bin-hadoop3

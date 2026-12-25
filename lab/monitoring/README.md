@@ -168,7 +168,7 @@ Spark 4.3 的 `spark.ui.prometheus.enabled` 默认开启 Executor 指标接口�
   --conf spark.ui.prometheus.enabled=true \
 ```
 
-这些行是 `spark-submit` 的参数，不能单独执行。提交前确认已有实验需要的 `spark-event-logs` PVC 和其他依赖。Driver 结束后端点随之消失；短任务可能在下一次发现或抓取之前结束，5 秒间隔也不保证捕获。若要稳定观察，用持续时间更长的真实实验任务；不要仅凭短任务结束后看不到 Target 就判断配置错误。
+这些行是 `spark-submit` 的参数，不能单独执行。提交前确认已有实验需要的 `spark-event-logs` PVC（参见 [History Server 指南](../history-server/README.md)）和其他依赖。Driver 结束后端点随之消失；短任务可能在下一次发现或抓取之前结束，5 秒间隔也不保证捕获。若要稳定观察，用持续时间更长的真实实验任务；不要仅凭短任务结束后看不到 Target 就判断配置错误。
 
 ## 4. 检查 Target 和指标
 
